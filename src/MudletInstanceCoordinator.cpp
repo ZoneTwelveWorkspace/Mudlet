@@ -35,6 +35,11 @@ void MudletInstanceCoordinator::queuePackage(const QString& packageName)
     mQueuedPackagePaths << packageName;
 }
 
+void MudletInstanceCoordinator::queueUrl(const QString& url)
+{
+    mQueuedUrls << url;
+}
+
 // Install the package queue on another instance of Mudlet.
 // Returns true on success
 bool MudletInstanceCoordinator::installPackagesRemotely()
@@ -49,6 +54,25 @@ bool MudletInstanceCoordinator::installPackagesRemotely()
         socket.write(packagePathsData.toUtf8());
         socket.waitForBytesWritten(WAIT_FOR_RESPONSE_MS);
         socket.disconnectFromServer();
+        return true;
+    }
+    return false;
+}
+
+bool MudletInstanceCoordinator::sendUrlRemotely()
+{
+    QLocalSocket socket;
+    socket.connectToServer(mServerName);
+
+    if (socket.waitForConnected(WAIT_FOR_RESPONSE_MS)) {
+        QStringList data;
+        for (const QString& url : mQueuedUrls) {
+            data << qsl("URL:%1").arg(url);
+        }
+        socket.write(data.join(QChar::LineFeed).toUtf8());
+        socket.waitForBytesWritten(WAIT_FOR_RESPONSE_MS);
+        socket.disconnectFromServer();
+        mQueuedUrls.clear();
         return true;
     }
     return false;
@@ -103,11 +127,25 @@ void MudletInstanceCoordinator::handleReadyRead()
     mMutex.lock();
     // Receive package paths and add them the install queue.
     QByteArray data = socket->readAll();
-    const QStringList packagePaths = QString::fromUtf8(data).split(QChar::LineFeed, Qt::SkipEmptyParts);
-    mQueuedPackagePaths << packagePaths;
+    const QStringList incomingData = QString::fromUtf8(data).split(QChar::LineFeed, Qt::SkipEmptyParts);
+    for (const QString& item : incomingData) {
+        if (item.startsWith(qsl("URL:"))) {
+            handleUrlLocally(item.mid(4));
+        } else {
+            mQueuedPackagePaths << item;
+            installPackagesLocally();
+        }
+    }
     mMutex.unlock();
+}
 
-    installPackagesLocally();
+void MudletInstanceCoordinator::handleUrlLocally(const QString& url)
+{
+    QTimer::singleShot(0, this, [url]() {
+        if (mudlet::self()) {
+            mudlet::self()->handleUrl(QUrl(url));
+        }
+    });
 }
 
 // Find the active host and install queued packages to it

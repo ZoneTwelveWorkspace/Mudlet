@@ -40,6 +40,17 @@ bool FileOpenHandler::eventFilter(QObject* obj, QEvent* event)
             qWarning() << "FileOpenHandler::eventFilter() - Instance coordinator not available, cannot process file open event";
             return false;
         }
+
+        if (!openEvent->url().isEmpty()) {
+            const QUrl url = openEvent->url();
+            if (url.scheme().compare(qsl("telnet"), Qt::CaseInsensitive) == 0 ||
+                url.scheme().compare(qsl("mudlet"), Qt::CaseInsensitive) == 0) {
+                instanceCoordinator->queueUrl(url.toString());
+                instanceCoordinator->handleUrlLocally(url.toString());
+                return true;
+            }
+        }
+
         const QString absPath = QDir(openEvent->file()).absolutePath();
         instanceCoordinator->queuePackage(absPath);
         instanceCoordinator->installPackagesLocally();

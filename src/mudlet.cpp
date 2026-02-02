@@ -81,6 +81,8 @@
 #include <QMessageBox>
 #include <QPainter>
 #include <QPixmap>
+#include "UrlHandler.h"
+#include <chrono>
 #include <QPoint>
 #include <QScreen>
 #include <QScrollBar>
@@ -8569,4 +8571,26 @@ void mudlet::reattachOrphanedProfiles()
     updateMainWindowTabBarAutoHide();
     refreshTabBar();
     enableToolbarButtons();
+}
+
+void mudlet::handleUrl(const QUrl& url)
+{
+    UrlHandler::ConnectionInfo info = UrlHandler::parseUrl(url);
+    if (!info.valid) {
+        return;
+    }
+
+    QString profileName = UrlHandler::findMatchingProfile(info);
+    if (profileName.isEmpty()) {
+        profileName = UrlHandler::createProfile(info);
+    }
+
+    if (!profileName.isEmpty()) {
+        doAutoLogin(profileName);
+        if (!info.password.isEmpty()) {
+            if (Host* pHost = mHostManager.getHost(profileName)) {
+                pHost->setPass(info.password);
+            }
+        }
+    }
 }

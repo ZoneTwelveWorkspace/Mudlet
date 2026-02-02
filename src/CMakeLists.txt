@@ -208,7 +208,8 @@ set(mudlet_SRCS
     VarUnit.cpp
     WideComboBox.cpp
     XMLexport.cpp
-    XMLimport.cpp)
+    XMLimport.cpp
+    UrlHandler.cpp)
 
 if(APPLE)
   # Sparkle updater for macOS
@@ -418,7 +419,8 @@ set(mudlet_HDRS
     WideComboBox.h
     XMLexport.h
     XMLimport.h
-    enums.h)
+    enums.h
+    UrlHandler.h)
 
 
 if(USE_UPDATER)

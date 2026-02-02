@@ -194,6 +194,7 @@ public:
 
 
     void init();
+    void handleUrl(const QUrl& url);
     void setupConfig();
     void activateProfile(Host*);
     void takeOwnershipOfInstanceCoordinator(std::unique_ptr<MudletInstanceCoordinator>);

@@ -33,10 +33,13 @@ public:
     explicit MudletInstanceCoordinator(const QString& serverName, QObject* parent = nullptr);
     bool tryToStart();
     void queuePackage(const QString& packageName);
+    void queueUrl(const QString& url);
     void installPackagesToHost(Host* activeProfile);
     void installPackagesLocally();
     bool installPackagesRemotely();
+    bool sendUrlRemotely();
     QStringList readPackageQueue();
+    void handleUrlLocally(const QString& url);
 
 protected:
     void incomingConnection(quintptr socketDescriptor) override;
@@ -49,6 +52,7 @@ private:
     QMutex mMutex;
     QString mServerName;
     QStringList mQueuedPackagePaths;
+    QStringList mQueuedUrls;
 };
 
 #endif // MUDLETINSTANCECOORDINATOR_H

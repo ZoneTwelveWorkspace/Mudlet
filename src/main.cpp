@@ -36,6 +36,8 @@
 #include <QPointer>
 #include <QScreen>
 #include <QSettings>
+#include <QUrl>
+#include <QtMultimedia/QMediaPlayer>
 #include <QSplashScreen>
 #include <QStringList>
 #include <QTranslator>
@@ -439,14 +441,27 @@ int main(int argc, char* argv[])
 
     const QStringList positionalArguments = parser.positionalArguments();
     if (!positionalArguments.isEmpty()) {
-        const QString absPath = QDir(positionalArguments.first()).absolutePath();
-        instanceCoordinator->queuePackage(absPath);
-        if (!firstInstanceOfMudlet) {
-            const bool successful = instanceCoordinator->installPackagesRemotely();
-            if (successful) {
-                return 0;
+        const QString arg = positionalArguments.first();
+        if (arg.startsWith(qsl("telnet://"), Qt::CaseInsensitive) || arg.startsWith(qsl("mudlet://"), Qt::CaseInsensitive)) {
+            instanceCoordinator->queueUrl(arg);
+            if (!firstInstanceOfMudlet) {
+                if (instanceCoordinator->sendUrlRemotely()) {
+                    return 0;
+                }
+                return 1;
+            } else {
+                instanceCoordinator->handleUrlLocally(arg);
             }
-            return 1;
+        } else {
+            const QString absPath = QDir(arg).absolutePath();
+            instanceCoordinator->queuePackage(absPath);
+            if (!firstInstanceOfMudlet) {
+                const bool successful = instanceCoordinator->installPackagesRemotely();
+                if (successful) {
+                    return 0;
+                }
+                return 1;
+            }
         }
     }
 
@@ -680,9 +695,17 @@ int main(int argc, char* argv[])
 #if defined(Q_OS_WIN)
     // Associate mudlet with .mpackage files
     QSettings settings("HKEY_CLASSES_ROOT", QSettings::NativeFormat);
+    const QString appPath = QDir::toNativeSeparators(QCoreApplication::applicationFilePath());
     settings.setValue(".mpackage", "MudletPackage");
     settings.setValue("MudletPackage/.", "Mudlet Package");
-    settings.setValue("MudletPackage/shell/open/command/.", "mudlet %1");
+    settings.setValue("MudletPackage/shell/open/command/.", qsl("\"%1\" \"%%1\"").arg(appPath));
+
+    // Register telnet:// and mudlet://
+    for (const QString& scheme : {qsl("telnet"), qsl("mudlet")}) {
+        settings.setValue(qsl("%1/.").arg(scheme), qsl("URL:%1 Protocol").arg(scheme.toUpper()));
+        settings.setValue(qsl("%1/URL Protocol").arg(scheme), "");
+        settings.setValue(qsl("%1/shell/open/command/.").arg(scheme), qsl("\"%1\" \"%%1\"").arg(appPath));
+    }
 #endif
 
     // Pass ownership of MudletInstanceCoordinator to mudlet.
